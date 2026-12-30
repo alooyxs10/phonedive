@@ -17,7 +17,7 @@ workflows:
           rustup default 1.95.0
           rustc --version
       - name: Install XcodeGen
-        script: brew install xcodegen
+        script: brew install xcodegen openssl@3
       - name: Configure bundle ID (unsigned, dummy team)
         script: |
           set -e
