@@ -1,0 +1,71 @@
+workflows:
+  phonedive-unsigned-ipa:
+    name: PhoneDive unsigned IPA
+    max_build_duration: 90
+    environment:
+      xcode: 27.3
+    scripts:
+      - name: Install Rust 1.95.0 (aarch64-apple-ios)
+        script: |
+          set -e
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+          fi
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios aarch64-apple-ios-sim
+          rustup default 1.95.0
+          rustc --version
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Configure bundle ID (unsigned, dummy team)
+        script: |
+          set -e
+          printf 'PHONEDIVE_BUNDLE_ID = com.alne.phonedive\nPHONEDIVE_TEAM =\n' > ios/Config/Local.xcconfig
+          cat ios/Config/Local.xcconfig
+      - name: Bootstrap dependencies
+        script: |
+          set -e
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd ios
+          python3 Scripts/bootstrap.py
+      - name: Build native Rust runtime
+        script: |
+          set -e
+          export PATH="$HOME/.cargo/bin:$PATH"
+          export RUSTUP_TOOLCHAIN=1.95.0
+          cd ios
+          bash Scripts/build-native.sh
+      - name: Prepare WebRTC
+        script: |
+          set -e
+          cd ios
+          bash Scripts/prepare-webrtc.sh
+      - name: Generate Xcode project
+        script: |
+          set -e
+          cd ios
+          xcodegen generate --spec project.yml
+      - name: Download Metal Toolchain
+        script: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Build unsigned
+        script: |
+          set -e
+          xcodebuild build \
+            -project ios/PhoneDive.xcodeproj \
+            -scheme PhoneDive \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+      - name: Package unsigned IPA for SideStore
+        script: |
+          set -e
+          cd ios
+          python3 Scripts/package-unsigned.py
+          cp .build/PhoneDive-unsigned.ipa "$CM_BUILD_DIR/PhoneDive-unsigned.ipa"
+          ls -lh "$CM_BUILD_DIR/PhoneDive-unsigned.ipa"
+    artifacts:
+      - PhoneDive-unsigned.ipa
