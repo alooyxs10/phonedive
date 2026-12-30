@@ -51,7 +51,7 @@ workflows:
       - name: Build unsigned
         script: |
           set -e
-          xcodebuild build \
+          xcodebuild build -skipMacroValidation \
             -project ios/PhoneDive.xcodeproj \
             -scheme PhoneDive \
             -configuration Release \
